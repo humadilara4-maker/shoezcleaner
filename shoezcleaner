@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ShoezCleaner — Roata Premiilor</title>
+  <style>
+    :root{--bg:#0f1724;--panel:#0b1220;--accent:#f59e0b;--muted:#94a3b8}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial;background:linear-gradient(180deg,#071029 0%, #081427 100%);color:#e6eef8}
+    .wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:40px}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,0.03),rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.04);padding:28px;border-radius:16px;box-shadow:0 8px 30px rgba(2,6,23,0.6);max-width:960px;width:100%;display:grid;grid-template-columns:420px 1fr;gap:24px}
+    h1{margin:0 0 6px;font-size:20px}
+    p.lead{margin:0;color:var(--muted)}
+
+    /* Wheel */
+    .wheel-wrap{display:flex;flex-direction:column;align-items:center}
+    .wheel{position:relative;width:360px;height:360px;border-radius:50%;overflow:visible}
+    .wheel .sector{position:absolute;left:50%;top:50%;transform-origin:0 0;width:50%;height:50%;border-radius:0 360px 0 0/360px 360px 0 0;background:transparent}
+    .wheel svg{transform:rotate(-90deg)}
+    .pointer{position:absolute;top:-18px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-bottom:24px solid var(--accent);filter:drop-shadow(0 3px 6px rgba(0,0,0,0.6))}
+    .spin-btn{margin-top:18px;padding:12px 20px;border-radius:10px;background:linear-gradient(90deg,var(--accent),#fb923c);border:none;color:#071022;font-weight:700;cursor:pointer;font-size:16px}
+    .spin-btn[disabled]{opacity:0.45;cursor:not-allowed}
+    .small{font-size:13px;color:var(--muted)}
+
+    /* Right column */
+    .info{display:flex;flex-direction:column;gap:12px}
+    .prizes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .prize{background:rgba(255,255,255,0.02);padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.02)}
+
+    /* Modal */
+    .overlay{position:fixed;inset:0;background:rgba(2,6,23,0.6);display:flex;align-items:center;justify-content:center}
+    .modal{background:var(--panel);padding:20px;border-radius:12px;max-width:420px;width:94%;box-shadow:0 12px 40px rgba(2,6,23,0.7)}
+    .modal h2{margin:0 0 8px}
+    .input{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.01);color:inherit}
+    .link-btn{display:inline-block;margin-top:8px;padding:10px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.06);cursor:pointer}
+    .ok-btn{margin-top:12px;padding:10px 12px;border-radius:8px;background:linear-gradient(90deg,#06b6d4,#3b82f6);border:none;cursor:pointer;color:#042028}
+
+    footer{margin-top:14px;font-size:12px;color:var(--muted)}
+
+    @media (max-width:880px){.card{grid-template-columns:1fr;max-width:600px}.wheel{width:300px;height:300px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="wheel-wrap">
+        <div class="pointer" aria-hidden></div>
+        <div class="wheel" id="wheel" aria-hidden>
+          <!-- We'll draw wheel using SVG for crisp sectors -->
+        </div>
+        <button id="spinBtn" class="spin-btn" disabled>Roteste roata</button>
+        <div class="small">Trebuie să urmărești contul nostru de Instagram înainte de a roti.</div>
+        <div id="result" class="small" style="margin-top:8px;min-height:22px"></div>
+      </div>
+
+      <div class="info">
+        <div>
+          <h1>ShoezCleaner — Roata Norocului</h1>
+          <p class="lead">Roata conține premii reale: curățare gratis, reduceri procentuale și provocări. Urmează instrucțiunile pentru a roti.</p>
+        </div>
+
+        <div>
+          <h3>Premii</h3>
+          <div class="prizes">
+            <div class="prize">Curățare gratis</div>
+            <div class="prize">40% reducere</div>
+            <div class="prize">30% reducere</div>
+            <div class="prize">15% + provocare</div>
+            <div class="prize">Mai încearcă odată</div>
+            <div class="prize">Surpriză specială</div>
+          </div>
+        </div>
+
+        <div>
+          <strong>Cum funcționează</strong>
+          <p class="small">1) Introdu numele tău de Instagram și apasă butonul pentru a deschide profilul.
+          2) Dă follow pe Instagram. 3) Revino și apasă "Am dat follow" pentru a debloca roata. <br>Notă: verificarea automată necesită integrare server-side cu API Instagram (vezi comentarii în cod).</p>
+        </div>
+
+        <footer>Made with ❤ for ShoezCleaner</footer>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal for Instagram step (opens on first load) -->
+  <div class="overlay" id="overlay">
+    <div class="modal" role="dialog" aria-modal="true">
+      <h2>Urmează-ne pe Instagram</h2>
+      <p class="small">Introdu numele tău de Instagram (ex: <code>nume.utilizator</code>) — te vom trimite spre profil. După ce ai dat <em>follow</em>, revino și apasă butonul "Am dat follow".</p>
+      <input id="igInput" class="input" placeholder="nume.utilizator" />
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+        <button id="openIg" class="link-btn">Deschide profil Instagram</button>
+        <button id="confirmFollow" class="ok-btn" disabled>Am dat follow</button>
+      </div>
+      <p class="small" style="margin-top:8px">Nu putem verifica automat fără acces la API Instagram. Aceasta versiune este o implementare front-end — pentru verificare reală, vezi notele la final.</p>
+    </div>
+  </div>
+
+  <script>
+    /*****************************************
+     * Rotita premiilor - single-file demo
+     * - roata este desenata cu SVG
+     * - înainte de a roti, trebuie să introduci Instagram și să confirmi follow
+     * - IMPORTANT: acest demo NU verifică automat follow-ul; pentru verificare reală folosește Instagram Graph API pe server.
+     *****************************************/
+
+    const prizes = [
+      {label: 'Curățare gratis', color: '#10b981'},
+      {label: '40% reducere', color: '#06b6d4'},
+      {label: '30% reducere', color: '#60a5fa'},
+      {label: '15% + provocare', color: '#f97316'},
+      {label: 'Mai încearcă odată', color: '#94a3b8'},
+      {label: 'Surpriză specială', color: '#fb7185'}
+    ];
+
+    const wheelEl = document.getElementById('wheel');
+    const spinBtn = document.getElementById('spinBtn');
+    const resultEl = document.getElementById('result');
+    const overlay = document.getElementById('overlay');
+    const igInput = document.getElementById('igInput');
+    const openIg = document.getElementById('openIg');
+    const confirmFollow = document.getElementById('confirmFollow');
+
+    // Draw wheel as SVG sectors
+    function drawWheel(){
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns,'svg');
+      const size = 360;
+      svg.setAttribute('viewBox','0 0 360 360');
+      svg.setAttribute('width','100%');
+      svg.setAttribute('height','100%');
+
+      const center = 180;
+      const r = 160;
+      const anglePer = 360 / prizes.length;
+      prizes.forEach((p,i)=>{
+        const start = (i * anglePer) * Math.PI/180;
+        const end = ((i+1) * anglePer) * Math.PI/180;
+        const x1 = center + r * Math.cos(start);
+        const y1 = center + r * Math.sin(start);
+        const x2 = center + r * Math.cos(end);
+        const y2 = center + r * Math.sin(end);
+        const large = anglePer>180?1:0;
+        const path = document.createElementNS(ns,'path');
+        const d = [`M ${center} ${center}`, `L ${x1} ${y1}`, `A ${r} ${r} 0 ${large} 1 ${x2} ${y2}`, 'Z'].join(' ');
+        path.setAttribute('d',d);
+        path.setAttribute('fill',p.color);
+        path.setAttribute('stroke','rgba(0,0,0,0.25)');
+        svg.appendChild(path);
+
+        // Add label
+        const midAngle = ((i+0.5)*anglePer) * Math.PI/180 - Math.PI/2; // rotate -90deg
+        const tx = center + (r*0.65) * Math.cos(midAngle);
+        const ty = center + (r*0.65) * Math.sin(midAngle);
+        const text = document.createElementNS(ns,'text');
+        text.setAttribute('x',tx);
+        text.setAttribute('y',ty);
+        text.setAttribute('fill','#042022');
+        text.setAttribute('font-size','11');
+        text.setAttribute('text-anchor','middle');
+        text.setAttribute('dominant-baseline','middle');
+        text.setAttribute('transform',`rotate(${(i+0.5)*anglePer - 90} ${tx} ${ty})`);
+        text.textContent = p.label;
+        svg.appendChild(text);
+      });
+      // clear & append
+      wheelEl.innerHTML = '';
+      wheelEl.appendChild(svg);
+      // wrap svg in a container for rotation
+      svg.style.transition = 'transform 6s cubic-bezier(0.25,0.1,0.25,1)';
+      svg.style.transformOrigin = '50% 50%';
+    }
+
+    drawWheel();
+
+    // --- Instagram gate (front-end simulation) ---
+    openIg.addEventListener('click', ()=>{
+      const ig = igInput.value.trim();
+      if(!ig){alert('Introdu un nume de utilizator Instagram.');igInput.focus();return}
+      // open profile in new tab so user can follow
+      const url = `https://instagram.com/${encodeURIComponent(ig)}`;
+      window.open(url, '_blank');
+      // enable the "I've followed" button for user to confirm
+      confirmFollow.disabled = false;
+    });
+
+    // When user confirms follow, enable spin
+    confirmFollow.addEventListener('click', ()=>{
+      // In production: here you'd call your server to verify that the IG handle follows your account.
+      // For demo: treat confirmation as success
+      overlay.style.display = 'none';
+      spinBtn.disabled = false;
+      localStorage.setItem('ig_follow_confirmed', JSON.stringify({handle:igInput.value.trim(),time:Date.now()}));
+    });
+
+    // If user already confirmed earlier in localStorage, skip modal
+    (function checkLocal(){
+      const stored = localStorage.getItem('ig_follow_confirmed');
+      if(stored){ overlay.style.display = 'none'; spinBtn.disabled = false; }
+    })();
+
+    // --- Spin logic ---
+    let spinning = false;
+    spinBtn.addEventListener('click', ()=>{
+      if(spinning) return;
+      spinning = true;
+      spinBtn.disabled = true;
+      resultEl.textContent = '';
+
+      // Choose random prize index but weighted if you want
+      const idx = Math.floor(Math.random()*prizes.length);
+
+      // Compute target rotation so that the chosen sector lands at pointer (top)
+      const sectors = prizes.length;
+      const anglePer = 360 / sectors;
+      // We want chosen sector's middle angle to equal 0 (top) after rotation.
+      const randomFullSpins = 4 + Math.floor(Math.random()*3); // 4-6 spins for drama
+      const target = 360*randomFullSpins - (idx*anglePer + anglePer/2);
+
+      // animate via transform on the svg element
+      const svg = wheelEl.querySelector('svg');
+      svg.style.transition = 'transform 5s cubic-bezier(0.17,0.67,0.33,1)';
+      svg.style.transform = `rotate(${target}deg)`;
+
+      // After animation ends, show result
+      svg.addEventListener('transitionend', function handler(){
+        svg.removeEventListener('transitionend', handler);
+        spinning = false;
+        const prize = prizes[idx];
+        resultEl.innerHTML = `Ai câștigat: <strong>${prize.label}</strong>`;
+        // If prize is a real coupon, you would display or send a code here via server
+        // show the spin button again after short delay
+        setTimeout(()=>{ spinBtn.disabled = false; },1200);
+      });
+    });
+
+    // Accessibility: pressing space on spin button
+    spinBtn.addEventListener('keydown', (e)=>{ if(e.key===' '||e.key==='Enter'){ e.preventDefault(); spinBtn.click(); } });
+
+    /*
+      NOTE: Verificare reala "follow" (recomandare implementare server-side):
+      1) Folosește Instagram Graph API (Facebook Developer). Vei avea nevoie de un Instagram Business account conectat la o pagină Facebook.
+      2) Creează un endpoint pe serverul tău care primește handle-ul utlizatorului sau un token; serverul folosește API-ul pentru a cere lista de followers sau pentru a verifica relația.
+         - Instagram API nu oferă direct un endpoint simplu "is_following" - de obicei trebuie să lucrezi cu webhook-uri sau token-uri OAuth și să verifici relațiile.
+      3) Flux recomandat: solicită autentificarea utilizatorului cu Instagram OAuth (server-side), primești un access token temporar pentru utilizator și verifici relația dintre token-ul utilizatorului și contul tău.
+      4) După verificare server-side, returnezi un OK către front-end ca să deblochezi roata.
+
+      Dacă dorești, îți pot scrie și exemplul de cod pentru server (Node/Express) care implementează flow-ul OAuth cu Instagram (dar asta necesită configurare în Facebook Developer Dashboard).
+    */
+  </script>
+</body>
+</html>
